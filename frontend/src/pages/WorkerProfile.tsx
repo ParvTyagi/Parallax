@@ -1,3 +1,4 @@
+import { usePageActions, refused } from "../agents/AgentProvider";
 import { PageLoading, PageError } from "../components/ui/PageState";
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
@@ -69,6 +70,13 @@ const WorkerProfile = () => {
       setTimeout(() => setCopied(false), 2000);
     } catch { setCopyError("Could not copy the address. Select it from the explorer link."); }
   };
+
+  usePageActions({
+    update_profile_filter: { effect: "write", handler: ({ filterState }) => {
+      if (!["ALL", "VERIFIED", "VERIFICATION_FAILED", "IN_DISPUTE", "SUBMITTED", "CLAIMED"].includes(filterState)) return refused;
+      setFilterState(filterState);
+    } },
+  });
 
   if (loading) return <PageLoading label="Loading contributor profile…" />;
   if (!profile) return <PageError title={error ? "Profile unavailable" : "No contribution history yet"} message={error || "This address has not contributed to a project yet."} onRetry={() => setRefresh(v => v + 1)}><Link className="btn btn-outline" to="/worker">Explore work</Link></PageError>;

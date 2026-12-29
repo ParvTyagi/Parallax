@@ -1,3 +1,4 @@
+import { usePageActions, refused } from "../agents/AgentProvider";
 import { PageLoading } from "../components/ui/PageState";
 import { useState, useEffect, useMemo, useRef, type ComponentProps } from "react";
 import { useWeb3 } from "../contexts/Web3Context";
@@ -123,6 +124,16 @@ const CustomerDashboard = () => {
     const interval = setInterval(() => fetchCustomerTasks(account), 5000);
     return () => clearInterval(interval);
   }, [account]);
+
+  usePageActions({
+    draft_new_project: { effect: "write", handler: ({ description, budget }) => {
+      if (isProcessing || isReviewOpen || creationAttempt || typeof description !== "string" ||
+          typeof budget !== "string" || !/^\d+(?:\.\d{1,18})?$/.test(budget)) return refused;
+      setActiveTab("create");
+      setDescription(description);
+      setBudget(budget);
+    } },
+  });
 
   const fetchCustomerTasks = async (walletAddress: string) => {
     try {

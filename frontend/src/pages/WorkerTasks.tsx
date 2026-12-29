@@ -1,3 +1,5 @@
+import { usePageActions, refused } from "../agents/AgentProvider";
+import { publicSubtask } from "../agents/publicTask";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/Tabs";
 import { PageLoading, PageError } from "../components/ui/PageState";
 import { useState, useEffect } from "react";
@@ -69,6 +71,20 @@ const WorkerTasks = () => {
     ["CLAIMED", "SUBMITTED", "VERIFICATION_FAILED", "IN_DISPUTE"].includes(st.state)
   );
   const completedTasks = myTasks.filter((st) => st.state === "VERIFIED");
+
+  usePageActions({
+    get_marketplace_state: { effect: "read", handler: () => ({
+      subtasks: filtered.slice(0, 20).map(publicSubtask),
+      searchQuery, sortBy, activeTab, loading,
+    }) },
+    update_worker_filters: { effect: "write", handler: ({ searchQuery, sortBy, activeTab }) => {
+      if (sortBy !== undefined && sortBy !== "newest" && sortBy !== "reward") return refused;
+      if (activeTab !== undefined && activeTab !== "available" && activeTab !== "active" && activeTab !== "completed") return refused;
+      if (typeof searchQuery === "string") setSearchQuery(searchQuery);
+      if (sortBy) setSortBy(sortBy);
+      if (activeTab) setActiveTab(activeTab);
+    } },
+  });
 
   if (loading) return <PageLoading label="Loading available work…" />;
   if (loadError && subtasks.length === 0) return <PageError title="Marketplace unavailable" message={loadError} onRetry={fetchAll} />;

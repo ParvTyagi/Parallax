@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "parallax"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

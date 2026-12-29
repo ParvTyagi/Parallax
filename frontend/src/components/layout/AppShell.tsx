@@ -1,3 +1,4 @@
+import { AgentWidget } from "../agent/AgentWidget";
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
@@ -156,6 +157,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
+      {!/^\/admin\/*$/i.test(location.pathname) && <AgentWidget />}
       {copyError && <div role="alert" className="fixed bottom-4 right-4 left-4 md:left-auto z-50 alert alert-error max-w-md">{copyError}<button className="btn btn-ghost btn-sm" onClick={() => setCopyError("")}>Dismiss</button></div>}
       <span role="status" aria-live="polite" className="sr-only">
         {copied ? "Wallet address copied to clipboard" : ""}

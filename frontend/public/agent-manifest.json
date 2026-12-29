@@ -1,0 +1,99 @@
+{
+  "brand": "Parallax Assistant",
+  "networks": [
+    {
+      "name": "parallax",
+      "front_man": "parallax_assistant",
+      "hocon": "./parallax.network.json",
+      "tags": [
+        "agentified-website"
+      ],
+      "description": "Explore public work, draft projects and review actions on Monad Testnet.",
+      "sample_queries": [
+        "Which open tasks have the highest rewards?",
+        "Sort available work by reward.",
+        "Draft a project for a landing page with a 2 MON budget.",
+        "Can you resolve disputes?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.openai.com/v1",
+    "byok_router": "https://api.openai.com/v1",
+    "mock": false
+  },
+  "peer_policy": {
+    "mode": "allowlist",
+    "deny_origins": []
+  },
+  "allowed_peers": [],
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "parallax",
+    "front_man": "parallax_assistant",
+    "available": false,
+    "reason": "Browser-only assistant."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "parallax",
+        "front_man": "parallax_assistant",
+        "aliases": [
+          "parallax",
+          "parallax_assistant"
+        ],
+        "url": "parallax"
+      }
+    ],
+    "imports": []
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "direct_byok": true,
+    "public_mcp_facade": false,
+    "browser_mock": false,
+    "direct_mcp_requires_cors": true
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_marketplace_state",
+      "get_task_detail",
+      "update_worker_filters",
+      "update_profile_filter",
+      "draft_new_project",
+      "draft_submission",
+      "navigate_workspace",
+      "claim_subtask",
+      "submit_subtask",
+      "forfeit_claim",
+      "dispute_subtask",
+      "cancel_task"
+    ],
+    "effects": {
+      "read": [
+        "get_marketplace_state",
+        "get_task_detail"
+      ],
+      "write": [
+        "update_worker_filters",
+        "update_profile_filter",
+        "draft_new_project",
+        "draft_submission",
+        "navigate_workspace"
+      ],
+      "irreversible": [
+        "claim_subtask",
+        "submit_subtask",
+        "forfeit_claim",
+        "dispute_subtask",
+        "cancel_task"
+      ]
+    }
+  }
+}

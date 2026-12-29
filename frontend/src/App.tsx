@@ -1,3 +1,4 @@
+import { AgentProvider } from "./agents/AgentProvider";
 import { RouteAnnouncer } from "./components/layout/RouteAnnouncer";
 import { PageError } from "./components/ui/PageState";
 import { Link } from "react-router-dom";
@@ -17,6 +18,7 @@ function App() {
   return (
     <Web3Provider>
       <BrowserRouter>
+        <AgentProvider>
         <RouteAnnouncer />
         <Routes>
           {/* Public landing page — no sidebar */}
@@ -37,6 +39,7 @@ function App() {
           <Route path="/creator/new" element={<AppShell><CustomerDashboard /></AppShell>} />
           <Route path="*" element={<AppShell><PageError title="This page has moved off course" message="The link may be incomplete. Return to your workspace to pick up where you left off."><Link className="btn btn-primary" to="/creator/dashboard">Open workspace</Link></PageError></AppShell>} />
         </Routes>
+        </AgentProvider>
       </BrowserRouter>
     </Web3Provider>
   );

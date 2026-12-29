@@ -1,0 +1,15 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "parallax",
+      "front_man": "parallax_assistant",
+      "aliases": [
+        "parallax",
+        "parallax_assistant"
+      ],
+      "url": "parallax"
+    }
+  ],
+  "imports": []
+}

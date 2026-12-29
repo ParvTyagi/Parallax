@@ -1,3 +1,5 @@
+import { usePageActions, refused } from "../agents/AgentProvider";
+import { publicSubtask } from "../agents/publicTask";
 import "./project-details.css";
 import { PageLoading, PageError } from "../components/ui/PageState";
 import { ClaimTaskDialog, type ClaimPreview } from "../components/task/ClaimTaskDialog";
@@ -42,7 +44,7 @@ const TaskDetail = () => {
   const taskContractAddress = TASK_MANAGER_ADDRESS;
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [submission, setSubmission] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [claimPreview, setClaimPreview] = useState<ClaimPreview | null>(null);
@@ -54,9 +56,14 @@ const TaskDetail = () => {
   const [cancellingTask, setCancellingTask] = useState(false);
   const [cancelStatus, setCancelStatus] = useState("");
   const [expandedSubtaskId, setExpandedSubtaskId] = useState<string | null>(null);
+  const submission = expandedSubtaskId ? drafts[expandedSubtaskId] ?? "" : "";
+  const setSubmission = (content: string, id = expandedSubtaskId) => {
+    if (id) setDrafts(prev => ({ ...prev, [id]: content }));
+  };
 
   useEffect(() => {
     setExpandedSubtaskId(null);
+    setDrafts({});
     fetchTask();
   }, [taskId, account]);
 
@@ -318,6 +325,56 @@ const TaskDetail = () => {
     }
   };
 
+  const ready = !loading && !loadError && task && task.taskId === taskId;
+  const busy = submittingId || claimingId || forfeitingId || disputingId || cancellingTask || claimPreview;
+  const ownsProject = account && (task?.creator || task?.customerAddress)?.toLowerCase() === account.toLowerCase();
+  const review = { taskId: taskId || "", network: networkName, account: account || "" };
+  const eligible = (id: string, state: string) => {
+    const row = task?.subtasks?.find((s: any) => s.subtaskId === id);
+    if (!ready || busy || !account || !row || task.status === "CANCELLED") return false;
+    const worker = row.worker || row.workerAddress;
+    return state === "OPEN"
+      ? !ownsProject && !worker && ["OPEN", "CREATED"].includes(row.state)
+      : row.state === state && worker?.toLowerCase() === account.toLowerCase();
+  };
+  const request = async (allowed: boolean, run: () => Promise<void>) => {
+    if (!allowed || !taskManager || !ready || busy || !account) return refused;
+    await run();
+    return { status: "Handed to workspace. Check the page for the outcome." };
+  };
+
+  usePageActions({
+    get_task_detail: { effect: "read", handler: async () => {
+      if (!ready || !taskId || !/^[\w-]+$/.test(taskId)) return refused;
+      // Read independently from the wallet-gated view, even for the creator.
+      const res = await fetch(API_URL + "/api/tasks/" + taskId, { credentials: "omit", cache: "no-store" });
+      if (!res.ok) return refused;
+      const data = await res.json();
+      if (data.taskId !== taskId || data.contractAddress?.toLowerCase() !== TASK_MANAGER_ADDRESS.toLowerCase()) return refused;
+      return {
+        taskId, status: typeof data.status === "string" ? data.status : "",
+        description: typeof data.description === "string" ? data.description.slice(0, 2000) : "",
+        subtasks: data.subtasks.map(publicSubtask),
+      };
+    } },
+    draft_submission: { effect: "write", handler: ({ subtaskId, content }) => {
+      if (!eligible(subtaskId, "CLAIMED") || typeof content !== "string") return refused;
+      setExpandedSubtaskId(subtaskId);
+      setSubmission(content, subtaskId);
+    } },
+    claim_subtask: { effect: "irreversible", review: { ...review, bondWei: bondAmount?.toString() ?? "unavailable" },
+      handler: ({ subtaskId }) => request(bondAmount !== null && eligible(subtaskId, "OPEN"), () => handleClaim(subtaskId)) },
+    submit_subtask: { effect: "irreversible", review: { ...review, submission },
+      handler: ({ subtaskId }) => request(expandedSubtaskId === subtaskId && !!submission.trim() &&
+        eligible(subtaskId, "CLAIMED"), () => handleSubmit(subtaskId)) },
+    forfeit_claim: { effect: "irreversible", review,
+      handler: ({ subtaskId }) => request(eligible(subtaskId, "CLAIMED"), () => handleForfeit(subtaskId)) },
+    dispute_subtask: { effect: "irreversible", review,
+      handler: ({ subtaskId }) => request(eligible(subtaskId, "VERIFICATION_FAILED"), () => handleDispute(subtaskId)) },
+    cancel_task: { effect: "irreversible", review,
+      handler: () => request(!!ownsProject && !["CANCELLED", "COMPLETED"].includes(task.status), handleCancelTask) },
+  });
+
   if (loading) return <PageLoading label="Loading project workstreams…" />;
   if (!task || loadError) return <PageError title="Project unavailable" message={loadError || "This project could not be found."} onRetry={fetchTask}><Link to="/worker" className="btn btn-outline">Back to marketplace</Link></PageError>;
 
@@ -402,7 +459,7 @@ const TaskDetail = () => {
                 {statusMessages[st.subtaskId] && <div role="status" className="alert alert-info">{statusMessages[st.subtaskId]}</div>}
 
                 {isOpen && <div className="project-task-actions">{isCreator ? <p>You cannot claim your own task.</p> : <p>Check the scope and claim bond before continuing.</p>}<button className="btn btn-primary" onClick={() => { clearMsg(st.subtaskId); setClaimPreview(st); }} disabled={isCreator || claimingId === st.subtaskId}>{claimingId === st.subtaskId ? "Claiming..." : "Review & claim"}</button></div>}
-                {isClaimed && isWorker && <section className="task-submit"><label htmlFor={`submission-${st.subtaskId}`}>Your deliverable</label><textarea id={`submission-${st.subtaskId}`} rows={5} placeholder="Paste your final deliverable here..." className="textarea textarea-bordered w-full" value={submission} onChange={e => setSubmission(e.target.value)} disabled={submittingId === st.subtaskId} /><div className="project-task-actions"><button className="btn btn-ghost text-error" onClick={() => handleForfeit(st.subtaskId)} disabled={forfeitingId === st.subtaskId}>{forfeitingId === st.subtaskId ? "Forfeiting..." : "Forfeit task"}</button><button className="btn btn-primary" onClick={() => handleSubmit(st.subtaskId)} disabled={submittingId === st.subtaskId || !submission.trim()}><Send size={16} aria-hidden="true" />{submittingId === st.subtaskId ? "Submitting..." : "Submit deliverable"}</button></div></section>}
+                {isClaimed && isWorker && <section className="task-submit"><label htmlFor={`submission-${st.subtaskId}`}>Your deliverable</label><textarea id={`submission-${st.subtaskId}`} rows={5} placeholder="Paste your final deliverable here..." className="textarea textarea-bordered w-full" value={drafts[st.subtaskId] ?? ""} onChange={e => setSubmission(e.target.value, st.subtaskId)} disabled={submittingId === st.subtaskId} /><div className="project-task-actions"><button className="btn btn-ghost text-error" onClick={() => handleForfeit(st.subtaskId)} disabled={forfeitingId === st.subtaskId}>{forfeitingId === st.subtaskId ? "Forfeiting..." : "Forfeit task"}</button><button className="btn btn-primary" onClick={() => handleSubmit(st.subtaskId)} disabled={submittingId === st.subtaskId || !submission.trim()}><Send size={16} aria-hidden="true" />{submittingId === st.subtaskId ? "Submitting..." : "Submit deliverable"}</button></div></section>}
                 {isSubmitted && <p className="task-settlement">Submission recorded. The orchestrator is checking it against the acceptance criteria.</p>}
                 {isVerified && <p className="task-settlement"><CheckCircle2 size={16} aria-hidden="true" />Reward paid and bond returned. <a href={st.payoutTxHash ? `${BLOCK_EXPLORER_URL}/tx/${st.payoutTxHash}` : `${BLOCK_EXPLORER_URL}/address/${taskEscrowAddress}`} target="_blank" rel="noreferrer">{st.payoutTxHash ? "View payment" : "View escrow"}<ExternalLink size={13} aria-hidden="true" /></a></p>}
                 {st.state === "CANCELLED" && <p className="task-settlement">Escrow refunded to the creator.</p>}
